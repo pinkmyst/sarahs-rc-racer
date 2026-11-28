@@ -5,6 +5,11 @@ A 3D toy-car racing game for the browser, made for Sarah. Play it here:
 
 Works on phones and tablets (turn sideways for the biggest view) and on computers.
 
+## Install it like an app
+- **Android (Chrome):** open the link, tap **⋮ → Install app** (or **Add to Home screen**).
+- **iPhone / iPad (Safari):** open the link, tap **Share → Add to Home Screen**.
+It then opens full screen from its own icon and works offline after the first visit.
+
 ## How to play
 - Your car drives itself forward. **Steer** with the control pad (or arrow keys).
 - **Brake** to slow down for tight corners (or the down arrow).
