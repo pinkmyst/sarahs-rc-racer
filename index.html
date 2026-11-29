@@ -44,6 +44,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 #bJump{right:0;bottom:0;width:120px;height:120px;background:#ffb020;color:#3a2300;font-size:21px}
 #bBrake{right:130px;bottom:8px;width:104px;height:104px;background:#3d7dff;font-size:17px}
 #msg{position:fixed;left:0;right:0;top:30%;text-align:center;font:400 clamp(52px,14vw,110px) Bungee,sans-serif;color:#ffd23f;text-shadow:0 5px 0 #b3264f,0 9px 18px rgba(0,0,0,.4);pointer-events:none;opacity:0;transition:opacity .2s}
+#title{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;z-index:6;cursor:pointer;
+  padding:max(48px,calc(env(safe-area-inset-top) + 28px)) 20px max(30px,calc(env(safe-area-inset-bottom) + 18px));
+  background:linear-gradient(180deg,rgba(8,36,18,.62) 0%,rgba(8,36,18,.1) 42%,rgba(8,36,18,0) 60%,rgba(8,36,18,.62) 100%)}
+body.titling #title{display:flex}
+body.titling .hud,body.titling #map,body.titling #mute,body.titling #music,body.titling #dpad,body.titling #btns,body.titling #joy{display:none!important}
+.logo{display:grid;justify-items:center;transform:rotate(-5deg);animation:drop .7s cubic-bezier(.2,1.6,.4,1) both}
+.l1{font:400 clamp(30px,8.5vw,50px)/1 Bungee,sans-serif;color:#fff;text-shadow:0 4px 0 #1c2340}
+.l2{font:400 clamp(54px,17vw,112px)/.95 Bungee,sans-serif;color:#ff3d7f;white-space:nowrap;
+  text-shadow:3px 0 #fff,-3px 0 #fff,0 3px #fff,0 -3px #fff,2px 2px #fff,-2px -2px #fff,2px -2px #fff,-2px 2px #fff,0 10px 0 #1c2340,0 16px 26px rgba(0,0,0,.35)}
+.flag{display:block;width:86%;height:16px;margin-top:12px;border-radius:4px;border:3px solid #1c2340;background:repeating-conic-gradient(#1c2340 0 25%,#fff 0 50%) 0 0/16px 16px}
+.tag{font:800 17px Nunito,sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);margin:16px 0 0}
+#tapStart{font:400 clamp(22px,6vw,28px) Bungee,sans-serif;min-height:66px;padding:16px 38px;border:0;border-radius:18px;background:#ffd23f;color:#1c2340;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 8px 0 #b3264f,0 14px 26px rgba(0,0,0,.3);animation:pulse 1.3s ease-in-out infinite;margin-top:auto;margin-bottom:18px}
+#tapStart:focus-visible{outline:4px solid #fff;outline-offset:4px}
+.foot{font:600 13px Nunito,sans-serif;color:#effff0;text-shadow:0 1px 4px rgba(0,0,0,.6);margin:0}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@keyframes drop{from{transform:translateY(-60px) rotate(-12deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){#tapStart,.logo{animation:none}}
+@media (orientation:landscape) and (max-height:500px){.l2{font-size:clamp(44px,11vw,84px)}.tag{margin-top:22px}#tapStart{margin-bottom:6px}}
 #panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,30,18,.55);padding:12px}
 #panel.hide{display:none}
 .card{background:#fffaf0;color:#1c2340;border-radius:22px;padding:18px 20px;max-width:460px;width:100%;box-shadow:0 10px 0 #b3264f,0 20px 40px rgba(0,0,0,.35);max-height:calc(100% - 16px);overflow:auto}
@@ -77,6 +96,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 <div id="dpad"><div class="arm h"></div><div class="arm v"></div><div class="lit L"></div><div class="lit R"></div><div class="lit D"></div><div class="lit U"></div><div class="tri tL"></div><div class="tri tR"></div><div class="tri tD"></div><div class="tri tU"></div></div>
 <div id="btns"><button id="bBrake">Brake</button><button id="bJump">Jump</button></div>
 <div id="msg"></div>
+<div id="title" role="dialog" aria-label="Title screen">
+  <div class="logo"><span class="l1">Sarah's</span><span class="l2">RC Racer</span><span class="flag" aria-hidden="true"></span></div>
+  <p class="tag">Toy-car racing on 8 backyard tracks</p>
+  <button id="tapStart" type="button">Tap to start</button>
+  <p class="foot">Inspired by the 1988 classic. Made for Sarah.</p>
+</div>
 <div id="panel"><div class="card" id="card"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -377,12 +402,13 @@ function surfaceFor(c){
   return s;
 }
 function unstick(c){c.__why=(c.me?'YOU':'AI')+' v'+(c.v>>8)+' lat'+Math.round(nearest(c.x,c.y,c.idx).lat)+' wallCd'+(c.wallCd|0)+' spinImm'+(c.imm|0);const i=(c.idx+2)%N,p=P[i];c.x=p.x+p.nx*(c.lane||0)*.5;c.y=p.y+p.ny*(c.lane||0)*.5;c.h=Math.round(p.hd)%256;c.slip=0;c.v=Math.max(c.v,4000);c.z=0;c.vz=0;c.spin=0;c.wallCd=20;c.idx=i;
-  if(c.me)flash('Back on track!',.9);window.__unstuck=(window.__unstuck||0)+1;(window.__ulog=window.__ulog||[]).push(c.__why||'')}
+  if(c.me&&state!=='title')flash('Back on track!',.9);window.__unstuck=(window.__unstuck||0)+1;(window.__ulog=window.__ulog||[]).push(c.__why||'')}
 function simStep(){
   for(const c of cars){c.px=c.x;c.py=c.y;c.pz=c.z;c.ph=c.h}
   for(const c of cars){
     if(c.ai)c.aiBonus=c.baseBonus+(prog(player)-prog(c)>N*.25?DF.catchup:0);
-    const inp=c.ai||c.done||(c.me&&window.__autop)?aiInput(c):playerInput();
+    if(state==='title'&&c.lap>LAPS)c.lap=1;
+    const inp=c.ai||c.done||(c.me&&(window.__autop||state==='title'))?aiInput(c):playerInput();
     if(inp.jump&&c.z===0&&c.jcd<=0){c.vz=c.m.jump*.9;c.z=.01;c.jcd=40;if(c.me)sfx('jump')}
     const s=surfaceFor(c);
     c.step(inp,s);
@@ -392,9 +418,9 @@ function simStep(){
       if(on&&!c.onB&&c.me)sfx('boost');c.onB=on;
     }
     if(c.me)for(const k of items.coins)if(k.t<=0&&c.z<30&&(c.x-k.x)**2+(c.y-k.y)**2<20*20){k.t=420;k.mesh.visible=false;coinsGot++;sfx('coin')}
-    if(state==='race'||state==='done'){c.chk=(c.chk||0)+1;if(c.chk>=90){const pr=prog(c);if(c.lastPr!==undefined&&pr-c.lastPr<3&&c.spin<=0&&!c.done)unstick(c);c.lastPr=prog(c);c.chk=0}}
-    if(c.me){if(c.prevLap!==undefined&&c.lap>c.prevLap&&c.lap>=2&&c.lap<=LAPS){sfx(c.lap===LAPS?'final':'lap');flash(c.lap===LAPS?'Final lap!':'Lap '+c.lap,1)}c.prevLap=c.lap}
-    if(!c.done&&c.lap>LAPS){c.done=true;c.ft=raceTime;finishOrder.push(c);if(c.me)endRace()}
+    if(state==='race'||state==='done'||state==='title'){c.chk=(c.chk||0)+1;if(c.chk>=90){const pr=prog(c);if(c.lastPr!==undefined&&pr-c.lastPr<3&&c.spin<=0&&!c.done)unstick(c);c.lastPr=prog(c);c.chk=0}}
+    if(c.me&&state!=='title'){if(c.prevLap!==undefined&&c.lap>c.prevLap&&c.lap>=2&&c.lap<=LAPS){sfx(c.lap===LAPS?'final':'lap');flash(c.lap===LAPS?'Final lap!':'Lap '+c.lap,1)}c.prevLap=c.lap}
+    if(!c.done&&c.lap>LAPS&&state!=='title'){c.done=true;c.ft=raceTime;finishOrder.push(c);if(c.me)endRace()}
   }
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];if(Math.abs(a.z-b.z)>14)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
     if(d>0&&d<22){const o=(22-d)/2,nx=dx/d,ny=dy/d;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;const t=a.v;a.v=(a.v*3+b.v)>>2;b.v=(b.v*3+t)>>2;if(a.me||b.me)sfx('bump')}}
@@ -490,7 +516,7 @@ function render(){
   if(aimArrow){const tg=pick.ctrl==='joy'?joy.target:null;aimArrow.visible=tg!=null&&state!=='menu';
     if(aimArrow.visible){const th=tg*Math.PI/128,fx=-Math.sin(th),fz=Math.cos(th);aimArrow.position.set(S10(player.rx)+fx*4.2,.15,S10(player.ry)+fz*4.2);aimArrow.rotation.set(-Math.PI/2,Math.atan2(-fx,-fz),0);aimArrow.material.opacity=.45+.4*Math.min(1,Math.hypot(joy.x,joy.y))}}
   if(player.mesh.marker)player.mesh.marker.position.y=player.m.wheel+player.m.tall+2.2+Math.sin(T*5)*.3;
-  const p=player,look=new THREE.Vector3(S10(p.rx)+(-Math.sin(p.vh*Math.PI/128))*1.8,0,S10(p.ry)+Math.cos(p.vh*Math.PI/128)*1.8);
+  const p=state==='title'?(cars[Math.max(0,Math.floor(T/5))%cars.length]||player):player,look=new THREE.Vector3(S10(p.rx)+(-Math.sin(p.vh*Math.PI/128))*1.8,0,S10(p.ry)+Math.cos(p.vh*Math.PI/128)*1.8);
   const D=innerWidth<innerHeight?26:22;camLook.lerp(look,1-Math.exp(-FDT*7.5));camPos.copy(camLook).add(new THREE.Vector3(D,D*1.15,-D));cam.position.copy(camPos);cam.lookAt(camLook);
   R.render(scene,cam);drawMap();
 }
@@ -536,14 +562,19 @@ function endRace(){state='done';const place=finishOrder.indexOf(player)+1,all=be
 
 let last=performance.now(),acc=0;
 function frame(t){
-  const dt=Math.min(.1,(t-last)/1000||0);last=t;T+=dt;
+  const dt=Math.max(0,Math.min(.1,(t-last)/1000||0));last=t;T+=dt;
   if(msgT>0){msgT-=dt;if(msgT<=0)msg.style.opacity=0}
   if(state==='count'){count-=dt;const n=Math.ceil(count-.6);if(n!==lastCount){lastCount=n;if(n>0){flash(String(n));sfx('beep')}else{flash('GO!',.8);sfx('go');state='race'}}}
-  if(state==='race'||state==='done'){acc+=dt;let k=0;while(acc>=1/60&&k<6){simStep();if(state==='race')raceTime+=1/60;acc-=1/60;k++}if(k===6)acc=0}else acc=0;
+  if(state==='race'||state==='done'||state==='title'){acc+=dt;let k=0;while(acc>=1/60&&k<6){simStep();if(state==='race')raceTime+=1/60;acc-=1/60;k++}if(k===6)acc=0}else acc=0;
   updateAudio();
-  FDT=dt;visuals(state==='race'||state==='done'?Math.min(1,acc*60):1,dt);updateFX(dt);render();hud();requestAnimationFrame(frame);
+  FDT=dt;visuals(state==='race'||state==='done'||state==='title'?Math.min(1,acc*60):1,dt);updateFX(dt);render();hud();requestAnimationFrame(frame);
 }
-if(pick.ctrl!=='joy'&&pick.ctrl!=='pad')pick.ctrl='pad';prepTrack();applyCtrl();menu();requestAnimationFrame(frame);
+if(pick.ctrl!=='joy'&&pick.ctrl!=='pad')pick.ctrl='pad';prepTrack();applyCtrl();
+function showTitle(){state='title';panel.classList.add('hide');document.body.classList.add('titling');prepTrack();cars.forEach(c=>{c.v=9000})}
+function leaveTitle(){if(state!=='title')return;initAudio();sfx('go');document.body.classList.remove('titling');state='menu';prepTrack();menu()}
+$('title').addEventListener('pointerup',e=>{e.preventDefault();leaveTitle()});
+addEventListener('keydown',e=>{if(state==='title'&&(e.code==='Enter'||e.code==='Space'))leaveTitle()});
+showTitle();requestAnimationFrame(frame);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
 window.__rc={screenOf(x,y){const v=new THREE.Vector3(S10(x),0,S10(y)).project(cam);return[v.x*innerWidth/2,-v.y*innerHeight/2]},get joy(){return joy},get items(){return items},get audio(){return AC?{state:AC.state,musStep,musicOn,muted}:null},setDriver(i){pick.d=i},particles(){const o={};for(const k in PSYS)o[k]=PSYS[k].n;return o},setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
 }
