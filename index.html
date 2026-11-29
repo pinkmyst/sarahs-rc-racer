@@ -30,9 +30,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 #dpad .arm{position:absolute;background:#20263f;border:3px solid #0d1124;box-shadow:inset 0 -5px 0 rgba(0,0,0,.35)}
 #dpad .h{left:0;top:62px;width:186px;height:62px;border-radius:14px}#dpad .v{left:62px;top:0;width:62px;height:186px;border-radius:14px}
 #dpad .lit{position:absolute;width:62px;height:62px;border-radius:12px;opacity:0;background:rgba(255,61,127,.75)}#dpad .lit.on{opacity:1}
-#dpad .L{left:0;top:62px}#dpad .R{left:124px;top:62px}#dpad .D{left:62px;top:124px}
+#dpad .L{left:0;top:62px}#dpad .R{left:124px;top:62px}#dpad .D{left:62px;top:124px}#dpad .U{left:62px;top:0}
 #dpad .tri{position:absolute;width:0;height:0;border:9px solid transparent;pointer-events:none}
-#dpad .tri{border-width:11px}#dpad .tL{left:12px;top:82px;border-right-color:#9aa3c7}#dpad .tR{left:152px;top:82px;border-left-color:#9aa3c7}#dpad .tD{left:82px;top:152px;border-top-color:#9aa3c7}
+#dpad .tri{border-width:11px}#dpad .tL{left:12px;top:82px;border-right-color:#9aa3c7}#dpad .tR{left:152px;top:82px;border-left-color:#9aa3c7}#dpad .tD{left:82px;top:152px;border-top-color:#9aa3c7}#dpad .tU{left:82px;top:12px;border-bottom-color:#9aa3c7}
 #joy{position:fixed;left:0;bottom:0;width:calc(100% - 270px);height:58%;touch-action:none;display:none}#joy.on{display:block}
 #joyBase{position:absolute;left:110px;top:calc(100% - 110px);width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;background:rgba(14,18,38,.42);border:3px solid rgba(255,255,255,.4);opacity:.55;pointer-events:none;transition:opacity .15s}
 #joy.act #joyBase{opacity:1;transition:none}
@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 <canvas id="map" width="260" height="192"></canvas>
 <button id="mute">Sound: on</button><button id="music">Music: on</button>
 <div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
-<div id="dpad"><div class="arm h"></div><div class="arm v"></div><div class="lit L"></div><div class="lit R"></div><div class="lit D"></div><div class="tri tL"></div><div class="tri tR"></div><div class="tri tD"></div></div>
+<div id="dpad"><div class="arm h"></div><div class="arm v"></div><div class="lit L"></div><div class="lit R"></div><div class="lit D"></div><div class="lit U"></div><div class="tri tL"></div><div class="tri tR"></div><div class="tri tD"></div><div class="tri tU"></div></div>
 <div id="btns"><button id="bBrake">Brake</button><button id="bJump">Jump</button></div>
 <div id="msg"></div>
 <div id="panel"><div class="card" id="card"></div></div>
@@ -319,13 +319,13 @@ function hold(id,k){const el=document.getElementById(id);
   el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}if(k==='jump')jumpQ=true;else touch[k]=1;el.classList.add('on');initAudio()});
   ['pointerup','pointercancel','lostpointercapture'].forEach(v=>el.addEventListener(v,()=>{if(k!=='jump')touch[k]=0;el.classList.remove('on')}))}
 hold('bBrake','brake');hold('bJump','jump');
-const dp=document.getElementById('dpad'),lit={L:dp.querySelector('.L'),R:dp.querySelector('.R'),D:dp.querySelector('.D')};let dpId=null;
+const dp=document.getElementById('dpad'),lit={L:dp.querySelector('.L'),R:dp.querySelector('.R'),D:dp.querySelector('.D'),U:dp.querySelector('.U')};let dpId=null;
 function dpSet(e){const r=dp.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),dz=r.width*.07,L=dx<-dz,Rt=dx>dz;
-  if(L&&!pad.left)pad.latchL=5;if(Rt&&!pad.right)pad.latchR=5;pad.left=L;pad.right=Rt;pad.down=dy>r.width*.2&&dy>Math.abs(dx)*.8;dpLit()}
-function dpLit(){lit.L.classList.toggle('on',!!pad.left);lit.R.classList.toggle('on',!!pad.right);lit.D.classList.toggle('on',!!pad.down)}
+  if(L&&!pad.left)pad.latchL=5;if(Rt&&!pad.right)pad.latchR=5;pad.left=L;pad.right=Rt;pad.down=dy>r.width*.2&&dy>Math.abs(dx)*.8;pad.up=dy<-r.width*.2&&-dy>Math.abs(dx)*.8;dpLit()}
+function dpLit(){lit.L.classList.toggle('on',!!pad.left);lit.R.classList.toggle('on',!!pad.right);lit.D.classList.toggle('on',!!pad.down);lit.U.classList.toggle('on',!!pad.up)}
 dp.addEventListener('pointerdown',e=>{e.preventDefault();dpId=e.pointerId;try{dp.setPointerCapture(e.pointerId)}catch(_){}dpSet(e);initAudio()});
 dp.addEventListener('pointermove',e=>{if(e.pointerId===dpId)dpSet(e)});
-['pointerup','pointercancel','lostpointercapture'].forEach(v=>dp.addEventListener(v,e=>{if(e.pointerId===dpId){dpId=null;pad.left=pad.right=pad.down=0;dpLit()}}));
+['pointerup','pointercancel','lostpointercapture'].forEach(v=>dp.addEventListener(v,e=>{if(e.pointerId===dpId){dpId=null;pad.left=pad.right=pad.down=pad.up=0;dpLit()}}));
 addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){jumpQ=true;e.preventDefault()}initAudio()});addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('contextmenu',e=>e.preventDefault());
 const mute=document.getElementById('mute'),musB=document.getElementById('music');
