@@ -102,10 +102,11 @@ class Car{
     this.v=Math.max(0,this.v);
     let d=0;
     if(this.spin>0){d=this.spinStep*this.spinDir;this.spin--;this.slip=0;if(this.spin===0)d+=hdiff(this.spinH0,(this.h+d+256)%256);}
+    else if(inp.target!=null){const df=hdiff(inp.target,this.h),rate=1.5+2.5*inp.mag;this.tAcc=(this.tAcc||0)+Math.sign(df)*Math.min(Math.abs(df),rate);d=Math.trunc(this.tAcc);this.tAcc-=d;this.tick=0;}
     else if(inp.analog){this.aAcc=(this.aAcc||0)+inp.analog*3;d=Math.trunc(this.aAcc);this.aAcc-=d;this.tick=0;}
     else if(inp.left||inp.right){d=this.tick%2===0?4:2;this.tick++;if(inp.left)d=-d;}
-    else{this.tick=0;this.aAcc=0;}
-    if(!air&&surf.grass&&surf.guide){d+=surf.guide;this.slip=0;}
+    else{this.tick=0;this.aAcc=0;this.tAcc=0;}
+    if(!air&&surf.grass&&surf.guide&&inp.target==null){d+=surf.guide;this.slip=0;}else if(!air&&surf.grass)this.slip=0;
     this.h=(this.h+d+256)%256;
     hi=this.v>>8;
     if(this.spin<=0&&!(surf.grass&&!air)){
@@ -192,7 +193,7 @@ function buildTrack(t){
   seed=7+t;const treeG=new THREE.ConeGeometry(2.2,6,7),trunkG=new THREE.CylinderGeometry(.4,.5,1.6,6);
   const trees=new THREE.InstancedMesh(treeG,new THREE.MeshLambertMaterial({color:0x1f7a34}),110),trunks=new THREE.InstancedMesh(trunkG,new THREE.MeshLambertMaterial({color:0x7a4b26}),110);
   const m=new THREE.Matrix4();let n=0;
-  for(let k=0;k<900&&n<110;k++){const x=-160+rnd()*2650,y=-160+rnd()*1350;let ok=true;for(let i=0;i<N;i+=2){if((P[i].x-x)**2+(P[i].y-y)**2<(WALL+34)**2){ok=false;break}}
+  for(let k=0;k<900&&n<110;k++){const x=-160+rnd()*2650,y=-160+rnd()*1350;let ok=true;for(let i=0;i<N;i+=2){const dx=x-P[i].x,dy=y-P[i].y,d2=dx*dx+dy*dy;if(d2<(WALL+34)**2||((dx-dy)>0&&d2<250*250)){ok=false;break}} // keep the camera side clear so trees never hide the cars
     if(!ok)continue;const s=.8+rnd()*.8;m.makeScale(s,s,s);m.setPosition(S10(x),3*s+1.2,S10(y));trees.setMatrixAt(n,m);m.makeScale(s,s,s);m.setPosition(S10(x),.8*s,S10(y));trunks.setMatrixAt(n,m);n++}
   trees.count=n;trunks.count=n;trackGroup.add(trees);trackGroup.add(trunks);
   // items, placed by seeded random along the lap
@@ -230,6 +231,7 @@ function carMesh(m,col){
   return g;
 }
 let cars=[],player=null,state='menu',count=0,raceTime=0,finishOrder=[],coinsGot=0,lastCount=0,LAPS=3;
+let aimArrow=null;
 function spawn(){
   cars.forEach(c=>{scene.remove(c.mesh);scene.remove(c.mesh.shadow)});
   const others=DRIVERS.map((d,i)=>i).filter(i=>i!==pick.d).sort(()=>Math.random()-.5).slice(0,3);
@@ -237,7 +239,9 @@ function spawn(){
   cars=roster.map((r,k)=>{const slot=k===0?3:k-1,i=(START-3-Math.floor(slot/2)*4+N)%N,p=P[i],lat=(slot%2?-26:26);
     const c=new Car({m:MODELS[r.m],ai:r.ai,aiBonus:r.bonus||0,baseBonus:r.bonus||0,me:!r.ai,x:p.x+p.nx*lat,y:p.y+p.ny*lat,h:Math.round(p.hd)%256,idx:i,lap:0,lane:(rnd()*2-1)*30,name:DRIVERS[r.d].name,col:DRIVERS[r.d].col,fx:DRIVERS[r.d].fx});
     c.mesh=carMesh(c.m,c.col);scene.add(c.mesh);scene.add(c.mesh.shadow);
-    if(!r.ai){const mk=new THREE.Mesh(new THREE.ConeGeometry(.7,1.4,4),new THREE.MeshBasicMaterial({color:0xff3d7f}));mk.rotation.x=Math.PI;mk.position.y=c.m.wheel+c.m.tall+2.2;c.mesh.add(mk);c.mesh.marker=mk}
+    if(!r.ai){const mk=new THREE.Mesh(new THREE.ConeGeometry(.7,1.4,4),new THREE.MeshBasicMaterial({color:0xff3d7f}));mk.rotation.x=Math.PI;mk.position.y=c.m.wheel+c.m.tall+2.2;c.mesh.add(mk);c.mesh.marker=mk;
+      if(!aimArrow){const sh=new THREE.Shape();sh.moveTo(0,1.6);sh.lineTo(1.1,-.2);sh.lineTo(.35,-.05);sh.lineTo(.35,-1);sh.lineTo(-.35,-1);sh.lineTo(-.35,-.05);sh.lineTo(-1.1,-.2);sh.closePath();
+        aimArrow=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:0xff3d7f,transparent:true,opacity:.85,depthWrite:false}));aimArrow.rotation.order='YXZ';scene.add(aimArrow)}}
     return c});
   player=cars[0];
 }
@@ -329,7 +333,7 @@ mute.textContent='Sound: '+(muted?'off':'on');musB.textContent='Music: '+(musicO
 mute.onclick=()=>{muted=!muted;mute.textContent='Sound: '+(muted?'off':'on');try{localStorage.setItem('rc3dMute',muted?'1':'0')}catch(_){}initAudio();if(sfxBus)sfxBus.gain.setTargetAtTime(muted?0:1,AC.currentTime,.05)};
 musB.onclick=()=>{musicOn=!musicOn;musB.textContent='Music: '+(musicOn?'on':'off');try{localStorage.setItem('rc3dMusic',musicOn?'1':'0')}catch(_){}initAudio();if(musBus)musBus.gain.setTargetAtTime(musicOn?.5:0,AC.currentTime,.05)};
 const joyEl=document.getElementById('joy'),joyBase=document.getElementById('joyBase'),joyKnob=document.getElementById('joyKnob'),joy={x:0,y:0,id:null,cx:0,cy:0};
-const JR=56;
+const JR=60;
 function joyHome(){joyBase.style.left='110px';joyBase.style.top='calc(100% - 110px)';joyKnob.style.transform='';joyEl.classList.remove('act');joy.x=joy.y=0;joy.id=null}
 function joyMove(e){const dx=e.clientX-joy.cx,dy=e.clientY-joy.cy,d=Math.hypot(dx,dy),k=d>JR?JR/d:1;joyKnob.style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';joy.x=Math.max(-1,Math.min(1,dx/JR));joy.y=Math.max(-1,Math.min(1,dy/JR))}
 joyEl.addEventListener('pointerdown',e=>{if(joy.id!==null)return;e.preventDefault();initAudio();const r=joyEl.getBoundingClientRect();
@@ -337,10 +341,19 @@ joyEl.addEventListener('pointerdown',e=>{if(joy.id!==null)return;e.preventDefaul
   joy.id=e.pointerId;joy.cx=cx;joy.cy=cy;joyBase.style.left=(cx-r.left)+'px';joyBase.style.top=(cy-r.top)+'px';joyEl.classList.add('act');try{joyEl.setPointerCapture(e.pointerId)}catch(_){}joyMove(e)});
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(v=>joyEl.addEventListener(v,e=>{if(e.pointerId===joy.id)joyHome()}));
+// Which track heading looks like this screen direction? Checked through the real camera, so it is exact at any angle.
+const _v0=new THREE.Vector3(),_v1=new THREE.Vector3();
+function headingForScreen(ang){const p=player,W=innerWidth,H=innerHeight;_v0.set(S10(p.x),0,S10(p.y)).project(cam);let best=0,be=9;
+  for(let h=0;h<256;h++){const th=h*Math.PI/128;_v1.set(S10(p.x-Math.sin(th)*40),0,S10(p.y+Math.cos(th)*40)).project(cam);
+    const a=Math.atan2(-(_v1.y-_v0.y)*H,(_v1.x-_v0.x)*W),e=Math.abs(Math.atan2(Math.sin(a-ang),Math.cos(a-ang)));if(e<be){be=e;best=h}}
+  return best}
 const joyCurve=x=>{const a=Math.abs(x),dz=.1;return a<dz?0:Math.sign(x)*Math.pow((a-dz)/(1-dz),1.25)};
 function applyCtrl(){const j=pick.ctrl==='joy';document.getElementById('dpad').style.display=j?'none':'';joyEl.classList.toggle('on',j);joyHome()}
 function playerInput(){if(pick.ctrl==='joy'){const kb=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
-    const i={analog:joy.id!==null?joyCurve(joy.x):kb,brake:touch.brake||(joy.id!==null&&joy.y>.65&&Math.abs(joy.x)<.7)||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
+    const m=Math.hypot(joy.x,joy.y),dz=.18,act=joy.id!==null&&m>dz;let target=null,mag=0;
+    if(act){target=headingForScreen(Math.atan2(joy.y,joy.x));mag=Math.min(1,(m-dz)/(.85-dz))}
+    joy.target=target;
+    const i={target,mag,left:!act&&kb<0,right:!act&&kb>0,brake:touch.brake||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
 if(pad.latchL>0)pad.latchL--;if(pad.latchR>0)pad.latchR--;const i={left:pad.left||pad.latchL>0||keys.ArrowLeft||keys.KeyA,right:pad.right||pad.latchR>0||keys.ArrowRight||keys.KeyD,brake:touch.brake||pad.down||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
 function aiInput(c){
   const p=P[(c.idx+7)%N],lane=c.lane+Math.sin(raceTime*.5+c.aiBonus)*12,tx=p.x+p.nx*lane,ty=p.y+p.ny*lane;
@@ -474,6 +487,8 @@ function render(){
     c.mesh.wheels.forEach(w=>w.rotation.x+=(c.v>>8)*.02);
     c.mesh.shadow.position.set(S10(c.rx),.1,S10(c.ry));c.mesh.shadow.rotation.z=Math.atan2(-fx,-fy);}
   for(const k of items.coins)k.mesh.rotation.y=T*3;
+  if(aimArrow){const tg=pick.ctrl==='joy'?joy.target:null;aimArrow.visible=tg!=null&&state!=='menu';
+    if(aimArrow.visible){const th=tg*Math.PI/128,fx=-Math.sin(th),fz=Math.cos(th);aimArrow.position.set(S10(player.rx)+fx*4.2,.15,S10(player.ry)+fz*4.2);aimArrow.rotation.set(-Math.PI/2,Math.atan2(-fx,-fz),0);aimArrow.material.opacity=.45+.4*Math.min(1,Math.hypot(joy.x,joy.y))}}
   if(player.mesh.marker)player.mesh.marker.position.y=player.m.wheel+player.m.tall+2.2+Math.sin(T*5)*.3;
   const p=player,look=new THREE.Vector3(S10(p.rx)+(-Math.sin(p.vh*Math.PI/128))*1.8,0,S10(p.ry)+Math.cos(p.vh*Math.PI/128)*1.8);
   const D=innerWidth<innerHeight?26:22;camLook.lerp(look,1-Math.exp(-FDT*7.5));camPos.copy(camLook).add(new THREE.Vector3(D,D*1.15,-D));cam.position.copy(camPos);cam.lookAt(camLook);
@@ -499,7 +514,7 @@ function trackIcon(t){const c=document.createElement('canvas');c.width=84;c.heig
 function garage(){
   const fRow=$('fRow'),tRow=$('tRow'),mRow=$('mRow'),dRow=$('dRow');fRow.innerHTML='';tRow.innerHTML='';mRow.innerHTML='';dRow.innerHTML='';
   const cRow=$('cRow');cRow.innerHTML='';[['D-pad','pad'],['Joystick','joy']].forEach(([n,v])=>opt(cRow,n,pick.ctrl===v,()=>{pick.ctrl=v;savePick();applyCtrl();garage()}));
-  $('cDesc').textContent=pick.ctrl==='joy'?'Put your thumb anywhere on the left and slide: a small push turns gently, a big push turns hard. Pull down to brake.':'Tap or hold left and right to turn.';
+  $('cDesc').textContent=pick.ctrl==='joy'?'Put your thumb anywhere on the left and push toward where you want to go. The car turns to drive that way: a small push turns gently, a big push turns fast. Let go to drive straight.':'Tap or hold left and right to turn.';
   const wRow=$('wRow');wRow.innerHTML='';[['On',true],['Off',false]].forEach(([n,v])=>opt(wRow,n,pick.walls===v,()=>{pick.walls=v;savePick();garage();prepTrack()}));
   Object.keys(DIFFS).forEach(k=>opt(fRow,DIFFS[k].name,k===pick.diff,()=>{pick.diff=k;DF=DIFFS[k];savePick();garage()}));$('fDesc').textContent=DIFFS[pick.diff].desc;
   TRACKN.forEach((n,i)=>opt(tRow,(i+1)+'. '+n,i===pick.t,()=>{pick.t=i;savePick();garage();prepTrack()},trackIcon(i)));
@@ -530,7 +545,7 @@ function frame(t){
 }
 if(pick.ctrl!=='joy'&&pick.ctrl!=='pad')pick.ctrl='pad';prepTrack();applyCtrl();menu();requestAnimationFrame(frame);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
-window.__rc={get joy(){return joy},get items(){return items},get audio(){return AC?{state:AC.state,musStep,musicOn,muted}:null},setDriver(i){pick.d=i},particles(){const o={};for(const k in PSYS)o[k]=PSYS[k].n;return o},setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
+window.__rc={screenOf(x,y){const v=new THREE.Vector3(S10(x),0,S10(y)).project(cam);return[v.x*innerWidth/2,-v.y*innerHeight/2]},get joy(){return joy},get items(){return items},get audio(){return AC?{state:AC.state,musStep,musicOn,muted}:null},setDriver(i){pick.d=i},particles(){const o={};for(const k in PSYS)o[k]=PSYS[k].n;return o},setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
 }
 </script>
 </body></html>
