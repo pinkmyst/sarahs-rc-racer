@@ -33,6 +33,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 #dpad .L{left:0;top:62px}#dpad .R{left:124px;top:62px}#dpad .D{left:62px;top:124px}
 #dpad .tri{position:absolute;width:0;height:0;border:9px solid transparent;pointer-events:none}
 #dpad .tri{border-width:11px}#dpad .tL{left:12px;top:82px;border-right-color:#9aa3c7}#dpad .tR{left:152px;top:82px;border-left-color:#9aa3c7}#dpad .tD{left:82px;top:152px;border-top-color:#9aa3c7}
+#joy{position:fixed;left:0;bottom:0;width:calc(100% - 270px);height:58%;touch-action:none;display:none}#joy.on{display:block}
+#joyBase{position:absolute;left:110px;top:calc(100% - 110px);width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;background:rgba(14,18,38,.42);border:3px solid rgba(255,255,255,.4);opacity:.55;pointer-events:none;transition:opacity .15s}
+#joy.act #joyBase{opacity:1;transition:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;background:#20263f;border:3px solid #0d1124;box-shadow:inset 0 -5px 0 rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.3)}
+#joy.act #joyKnob{background:#ff3d7f}
 #btns{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:250px;height:130px}
 #btns button{position:absolute;border-radius:50%;border:4px solid rgba(0,0,0,.45);color:#fff;font:400 15px Bungee,sans-serif;touch-action:none;box-shadow:inset 0 -7px 0 rgba(0,0,0,.28),0 4px 10px rgba(0,0,0,.3);padding:0}
 #btns button.on{transform:translateY(3px) scale(.95)}
@@ -58,6 +63,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 .go:focus-visible,.opt:focus-visible,#mute:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (max-height:420px){#dpad{transform:scale(.88);transform-origin:left bottom}#btns{transform:scale(.88);transform-origin:right bottom}}
 @media (max-width:560px) and (orientation:portrait){
+  #joy{width:calc(100% - 132px);height:50%}
   #dpad{transform:scale(.84);transform-origin:left bottom}
   #btns{width:118px;height:228px}
   #bJump{right:0;bottom:0;width:110px;height:110px;font-size:19px}
@@ -67,6 +73,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 <div class="hud"><div class="chip">Lap<b id="hLap">1/3</b></div><div class="chip">Place<b id="hPos">4th</b></div><div class="chip">Coins<b id="hCoin">0</b></div><div class="chip">MPH<b id="hSpd">0</b></div></div>
 <canvas id="map" width="260" height="192"></canvas>
 <button id="mute">Sound: on</button><button id="music">Music: on</button>
+<div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
 <div id="dpad"><div class="arm h"></div><div class="arm v"></div><div class="lit L"></div><div class="lit R"></div><div class="lit D"></div><div class="tri tL"></div><div class="tri tR"></div><div class="tri tD"></div></div>
 <div id="btns"><button id="bBrake">Brake</button><button id="bJump">Jump</button></div>
 <div id="msg"></div>
@@ -95,8 +102,9 @@ class Car{
     this.v=Math.max(0,this.v);
     let d=0;
     if(this.spin>0){d=this.spinStep*this.spinDir;this.spin--;this.slip=0;if(this.spin===0)d+=hdiff(this.spinH0,(this.h+d+256)%256);}
+    else if(inp.analog){this.aAcc=(this.aAcc||0)+inp.analog*3;d=Math.trunc(this.aAcc);this.aAcc-=d;this.tick=0;}
     else if(inp.left||inp.right){d=this.tick%2===0?4:2;this.tick++;if(inp.left)d=-d;}
-    else this.tick=0;
+    else{this.tick=0;this.aAcc=0;}
     if(!air&&surf.grass&&surf.guide){d+=surf.guide;this.slip=0;}
     this.h=(this.h+d+256)%256;
     hi=this.v>>8;
@@ -209,7 +217,7 @@ const MODELS=[
   {name:'Mini Zip',top:0,acc:3,tires:3,jump:5.8,len:2.8,wid:1.9,tall:1,wheel:.5,desc:'Rockets off the line, sticky tires.'}];
 const DRIVERS=[{name:'Sarah',col:0xff3d7f,fx:'hearts',fxName:'Hearts'},{name:'Max',col:0x2fb4ff,fx:'lightning',fxName:'Lightning'},{name:'Sunny',col:0xffb020,fx:'stars',fxName:'Sparkles'},{name:'Ivy',col:0x8a5cff,fx:'bubbles',fxName:'Bubbles'},{name:'Leo',col:0x1fbf86,fx:'leaves',fxName:'Leaves'},{name:'Rosa',col:0xff6a3d,fx:'flames',fxName:'Flames'}];
 const TRACKN=['Lawn Loop','Hook Hill','Garden Bend','Long Hedge','Pond Run','Twisty Patch','Zig Zag Yard','Grand Circuit'];
-let pick={m:0,d:0,t:0,diff:'normal',walls:true};try{const v=JSON.parse(localStorage.getItem('rc3dPick')||'null');if(v&&MODELS[v.m]&&DRIVERS[v.d]&&GRIDS[v.t])pick=Object.assign(pick,v);if(!DIFFS[pick.diff])pick.diff='normal'}catch(_){}
+let pick={m:0,d:0,t:0,diff:'normal',walls:true,ctrl:'pad'};try{const v=JSON.parse(localStorage.getItem('rc3dPick')||'null');if(v&&MODELS[v.m]&&DRIVERS[v.d]&&GRIDS[v.t])pick=Object.assign(pick,v);if(!DIFFS[pick.diff])pick.diff='normal'}catch(_){}
 DF=DIFFS[pick.diff];
 function carMesh(m,col){
   const g=new THREE.Group(),body=new THREE.MeshLambertMaterial({color:col}),dark=new THREE.MeshLambertMaterial({color:0x1b2340}),tire=new THREE.MeshLambertMaterial({color:0x15161b}),white=new THREE.MeshLambertMaterial({color:0xffffff});
@@ -320,7 +328,20 @@ const mute=document.getElementById('mute'),musB=document.getElementById('music')
 mute.textContent='Sound: '+(muted?'off':'on');musB.textContent='Music: '+(musicOn?'on':'off');
 mute.onclick=()=>{muted=!muted;mute.textContent='Sound: '+(muted?'off':'on');try{localStorage.setItem('rc3dMute',muted?'1':'0')}catch(_){}initAudio();if(sfxBus)sfxBus.gain.setTargetAtTime(muted?0:1,AC.currentTime,.05)};
 musB.onclick=()=>{musicOn=!musicOn;musB.textContent='Music: '+(musicOn?'on':'off');try{localStorage.setItem('rc3dMusic',musicOn?'1':'0')}catch(_){}initAudio();if(musBus)musBus.gain.setTargetAtTime(musicOn?.5:0,AC.currentTime,.05)};
-function playerInput(){if(pad.latchL>0)pad.latchL--;if(pad.latchR>0)pad.latchR--;const i={left:pad.left||pad.latchL>0||keys.ArrowLeft||keys.KeyA,right:pad.right||pad.latchR>0||keys.ArrowRight||keys.KeyD,brake:touch.brake||pad.down||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
+const joyEl=document.getElementById('joy'),joyBase=document.getElementById('joyBase'),joyKnob=document.getElementById('joyKnob'),joy={x:0,y:0,id:null,cx:0,cy:0};
+const JR=56;
+function joyHome(){joyBase.style.left='110px';joyBase.style.top='calc(100% - 110px)';joyKnob.style.transform='';joyEl.classList.remove('act');joy.x=joy.y=0;joy.id=null}
+function joyMove(e){const dx=e.clientX-joy.cx,dy=e.clientY-joy.cy,d=Math.hypot(dx,dy),k=d>JR?JR/d:1;joyKnob.style.transform='translate('+(dx*k)+'px,'+(dy*k)+'px)';joy.x=Math.max(-1,Math.min(1,dx/JR));joy.y=Math.max(-1,Math.min(1,dy/JR))}
+joyEl.addEventListener('pointerdown',e=>{if(joy.id!==null)return;e.preventDefault();initAudio();const r=joyEl.getBoundingClientRect();
+  const cx=Math.max(r.left+74,Math.min(r.right-74,e.clientX)),cy=Math.max(r.top+74,Math.min(r.bottom-74,e.clientY));
+  joy.id=e.pointerId;joy.cx=cx;joy.cy=cy;joyBase.style.left=(cx-r.left)+'px';joyBase.style.top=(cy-r.top)+'px';joyEl.classList.add('act');try{joyEl.setPointerCapture(e.pointerId)}catch(_){}joyMove(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e)});
+['pointerup','pointercancel','lostpointercapture'].forEach(v=>joyEl.addEventListener(v,e=>{if(e.pointerId===joy.id)joyHome()}));
+const joyCurve=x=>{const a=Math.abs(x),dz=.1;return a<dz?0:Math.sign(x)*Math.pow((a-dz)/(1-dz),1.25)};
+function applyCtrl(){const j=pick.ctrl==='joy';document.getElementById('dpad').style.display=j?'none':'';joyEl.classList.toggle('on',j);joyHome()}
+function playerInput(){if(pick.ctrl==='joy'){const kb=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+    const i={analog:joy.id!==null?joyCurve(joy.x):kb,brake:touch.brake||(joy.id!==null&&joy.y>.65&&Math.abs(joy.x)<.7)||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
+if(pad.latchL>0)pad.latchL--;if(pad.latchR>0)pad.latchR--;const i={left:pad.left||pad.latchL>0||keys.ArrowLeft||keys.KeyA,right:pad.right||pad.latchR>0||keys.ArrowRight||keys.KeyD,brake:touch.brake||pad.down||keys.ArrowDown||keys.KeyS,jump:jumpQ};i.gas=!i.brake;jumpQ=false;return i}
 function aiInput(c){
   const p=P[(c.idx+7)%N],lane=c.lane+Math.sin(raceTime*.5+c.aiBonus)*12,tx=p.x+p.nx*lane,ty=p.y+p.ny*lane;
   const d=hdiff(toHead(tx-c.x,ty-c.y),c.h);let jump=false;
@@ -458,7 +479,7 @@ function best(){try{return JSON.parse(localStorage.getItem('rc3dBest')||'{}')}ca
 function savePick(){try{localStorage.setItem('rc3dPick',JSON.stringify(pick))}catch(_){}}
 function menu(){
   card.innerHTML='<h1>Sarah\'s RC Racer</h1><p>3 laps against 3 rivals. Your car drives itself forward: <b>steer</b> with the pad, <b>Brake</b> for tight corners, <b>Jump</b> over puddles. Hit the orange pads to boost and grab coins!</p>'+
-  '<div class="lbl">Difficulty</div><div class="row" id="fRow"></div><p class="note" id="fDesc"></p><div class="lbl">Walls</div><div class="row" id="wRow"></div><div class="lbl">Track</div><div class="row" id="tRow"></div><div class="lbl">Car</div><div class="row" id="mRow"></div><div class="stats" id="mStats"></div><p class="note" id="mDesc"></p>'+
+  '<div class="lbl">Difficulty</div><div class="row" id="fRow"></div><p class="note" id="fDesc"></p><div class="lbl">Walls</div><div class="row" id="wRow"></div><div class="lbl">Controls</div><div class="row" id="cRow"></div><p class="note" id="cDesc"></p><div class="lbl">Track</div><div class="row" id="tRow"></div><div class="lbl">Car</div><div class="row" id="mRow"></div><div class="stats" id="mStats"></div><p class="note" id="mDesc"></p>'+
   '<div class="lbl">Driver</div><div class="row" id="dRow"></div><p class="note" id="bestLine"></p><button class="go" id="start">Start race</button>'+
   '<p class="note">Handling is rebuilt from measurements of the 1988 original. Track shapes follow its 8 layouts.</p>';
   garage();$('start').onclick=start;panel.classList.remove('hide')}
@@ -467,6 +488,8 @@ function trackIcon(t){const c=document.createElement('canvas');c.width=84;c.heig
   for(let r=0;r<4;r++)for(let k=0;k<9;k++)if(gr[r][k]!==n){g.fillStyle=gr[r][k]===0?'#1c2340':'#ff3d7f';g.fillRect(6+k*8,2+r*9,7,8)}return c}
 function garage(){
   const fRow=$('fRow'),tRow=$('tRow'),mRow=$('mRow'),dRow=$('dRow');fRow.innerHTML='';tRow.innerHTML='';mRow.innerHTML='';dRow.innerHTML='';
+  const cRow=$('cRow');cRow.innerHTML='';[['D-pad','pad'],['Joystick','joy']].forEach(([n,v])=>opt(cRow,n,pick.ctrl===v,()=>{pick.ctrl=v;savePick();applyCtrl();garage()}));
+  $('cDesc').textContent=pick.ctrl==='joy'?'Put your thumb anywhere on the left and slide: a small push turns gently, a big push turns hard. Pull down to brake.':'Tap or hold left and right to turn.';
   const wRow=$('wRow');wRow.innerHTML='';[['On',true],['Off',false]].forEach(([n,v])=>opt(wRow,n,pick.walls===v,()=>{pick.walls=v;savePick();garage();prepTrack()}));
   Object.keys(DIFFS).forEach(k=>opt(fRow,DIFFS[k].name,k===pick.diff,()=>{pick.diff=k;DF=DIFFS[k];savePick();garage()}));$('fDesc').textContent=DIFFS[pick.diff].desc;
   TRACKN.forEach((n,i)=>opt(tRow,(i+1)+'. '+n,i===pick.t,()=>{pick.t=i;savePick();garage();prepTrack()},trackIcon(i)));
@@ -478,7 +501,7 @@ function garage(){
   [tRow.children[pick.t],mRow.children[pick.m],dRow.children[pick.d]].forEach(ch=>{if(ch)ch.parentNode.scrollLeft=Math.max(0,ch.offsetLeft-ch.parentNode.offsetLeft-30)});
 }
 function prepTrack(){buildTrack(pick.t);spawn();camLook.set(S10(player.x),0,S10(player.y))}
-function start(){initAudio();DF=DIFFS[pick.diff];panel.classList.add('hide');prepTrack();coinsGot=0;raceTime=0;finishOrder=[];state='count';count=3.6;lastCount=4}
+function start(){initAudio();DF=DIFFS[pick.diff];applyCtrl();panel.classList.add('hide');prepTrack();coinsGot=0;raceTime=0;finishOrder=[];state='count';count=3.6;lastCount=4}
 function endRace(){state='done';const place=finishOrder.indexOf(player)+1,all=best(),bk=pick.t+'-'+pick.diff+(pick.walls?'':'-nw'),b=all[bk]||{},newT=!b.time||raceTime<b.time;
   all[bk]={time:newT?raceTime:b.time,coins:Math.max(b.coins||0,coinsGot)};try{localStorage.setItem('rc3dBest',JSON.stringify(all))}catch(_){}
   flash(place===1?'You win!':'Finish!',1.6);sfx(place===1?'win':'finish');
@@ -495,9 +518,9 @@ function frame(t){
   updateAudio();
   updateFX(dt);render();hud();requestAnimationFrame(frame);
 }
-prepTrack();menu();requestAnimationFrame(frame);
+if(pick.ctrl!=='joy'&&pick.ctrl!=='pad')pick.ctrl='pad';prepTrack();applyCtrl();menu();requestAnimationFrame(frame);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
-window.__rc={get items(){return items},get audio(){return AC?{state:AC.state,musStep,musicOn,muted}:null},setDriver(i){pick.d=i},particles(){const o={};for(const k in PSYS)o[k]=PSYS[k].n;return o},setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
+window.__rc={get joy(){return joy},get items(){return items},get audio(){return AC?{state:AC.state,musStep,musicOn,muted}:null},setDriver(i){pick.d=i},particles(){const o={};for(const k in PSYS)o[k]=PSYS[k].n;return o},setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
 }
 </script>
 </body></html>
