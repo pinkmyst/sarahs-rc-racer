@@ -56,6 +56,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a9a43;touch-action:n
 .note{font-size:12.5px;color:#5a6280}
 .go:focus-visible,.opt:focus-visible,#mute:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media (max-height:420px){#dpad{transform:scale(.88);transform-origin:left bottom}#btns{transform:scale(.88);transform-origin:right bottom}}
+@media (max-width:560px) and (orientation:portrait){
+  #dpad{transform:scale(.84);transform-origin:left bottom}
+  #btns{width:118px;height:228px}
+  #bJump{right:0;bottom:0;width:110px;height:110px;font-size:19px}
+  #bBrake{right:7px;bottom:122px;width:96px;height:96px;font-size:15px}}
 </style></head><body>
 <canvas id="g"></canvas>
 <div class="hud"><div class="chip">Lap<b id="hLap">1/3</b></div><div class="chip">Place<b id="hPos">4th</b></div><div class="chip">Coins<b id="hCoin">0</b></div><div class="chip">MPH<b id="hSpd">0</b></div></div>
