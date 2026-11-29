@@ -169,7 +169,7 @@ function buildTrack(t){
   trackGroup.add(ribbon(-CURB,CURB,0.03,i=>hex((i>>1)%2?0xe8343b:0xffffff)));
   trackGroup.add(ribbon(-HALF,HALF,0.05,i=>hex(i%2?0x575d6c:0x5c6272)));
   trackGroup.add(ribbon(-2,2,0.06,i=>hex((i>>1)%2?0x5c6272:0xc9cede)));
-  trackGroup.add(wall(-WALL-4));trackGroup.add(wall(WALL+4));
+  if(pick.walls){trackGroup.add(wall(-WALL-4));trackGroup.add(wall(WALL+4))}
   // start line
   const cvs=document.createElement('canvas');cvs.width=64;cvs.height=16;const c2=cvs.getContext('2d');for(let i=0;i<16;i++)for(let j=0;j<4;j++){c2.fillStyle=(i+j)%2?'#111':'#fff';c2.fillRect(i*4,j*4,4,4)}
   const tex=new THREE.CanvasTexture(cvs);tex.magFilter=THREE.NearestFilter;const sp=P[START];
@@ -203,7 +203,7 @@ const MODELS=[
   {name:'Mini Zip',top:0,acc:3,tires:3,jump:5.8,len:2.8,wid:1.9,tall:1,wheel:.5,desc:'Rockets off the line, sticky tires.'}];
 const DRIVERS=[{name:'Sarah',col:0xff3d7f},{name:'Max',col:0x2fb4ff},{name:'Sunny',col:0xffb020},{name:'Ivy',col:0x8a5cff},{name:'Leo',col:0x1fbf86},{name:'Rosa',col:0xff6a3d}];
 const TRACKN=['Lawn Loop','Hook Hill','Garden Bend','Long Hedge','Pond Run','Twisty Patch','Zig Zag Yard','Grand Circuit'];
-let pick={m:0,d:0,t:0,diff:'normal'};try{const v=JSON.parse(localStorage.getItem('rc3dPick')||'null');if(v&&MODELS[v.m]&&DRIVERS[v.d]&&GRIDS[v.t])pick=Object.assign(pick,v);if(!DIFFS[pick.diff])pick.diff='normal'}catch(_){}
+let pick={m:0,d:0,t:0,diff:'normal',walls:true};try{const v=JSON.parse(localStorage.getItem('rc3dPick')||'null');if(v&&MODELS[v.m]&&DRIVERS[v.d]&&GRIDS[v.t])pick=Object.assign(pick,v);if(!DIFFS[pick.diff])pick.diff='normal'}catch(_){}
 DF=DIFFS[pick.diff];
 function carMesh(m,col){
   const g=new THREE.Group(),body=new THREE.MeshLambertMaterial({color:col}),dark=new THREE.MeshLambertMaterial({color:0x1b2340}),tire=new THREE.MeshLambertMaterial({color:0x15161b}),white=new THREE.MeshLambertMaterial({color:0xffffff});
@@ -265,7 +265,8 @@ function surfaceFor(c){
   const n=nearest(c.x,c.y,c.idx),al=Math.abs(n.lat),p=P[n.i];
   const r0=(c.idx-START+N)%N,r1=(n.i-START+N)%N;if(r0>N*.75&&r1<N*.25)c.lap++;else if(r0<N*.25&&r1>N*.75)c.lap--;
   c.idx=n.i;const s={grass:al>CURB,wall:false,guide:0};
-  if(al>WALL-10){s.wall=true;const sg=Math.sign(n.lat),push=al-(WALL-12);c.x-=p.nx*sg*push;c.y-=p.ny*sg*push;
+  if(!pick.walls){if(al>175&&!(c.wallCd>0))unstick(c)}
+  else if(al>WALL-10){s.wall=true;const sg=Math.sign(n.lat),push=al-(WALL-12);c.x-=p.nx*sg*push;c.y-=p.ny*sg*push;
     if(!(c.wallCd>0)){ // bounce: turn the car back along the track, angled away from the wall
       const fwd=Math.abs(hdiff(p.hd,c.h))<=64?p.hd:(p.hd+128)%256;let best=fwd;
       for(const dl of[14,-14]){const a=(fwd+dl+256)%256,th=a*Math.PI/128;if((-Math.sin(th)*p.nx+Math.cos(th)*p.ny)*sg<0)best=a}
@@ -329,7 +330,7 @@ function best(){try{return JSON.parse(localStorage.getItem('rc3dBest')||'{}')}ca
 function savePick(){try{localStorage.setItem('rc3dPick',JSON.stringify(pick))}catch(_){}}
 function menu(){
   card.innerHTML='<h1>Sarah\'s RC Racer</h1><p>3 laps against 3 rivals. Your car drives itself forward: <b>steer</b> with the pad, <b>Brake</b> for tight corners, <b>Jump</b> over puddles. Hit the orange pads to boost and grab coins!</p>'+
-  '<div class="lbl">Difficulty</div><div class="row" id="fRow"></div><p class="note" id="fDesc"></p><div class="lbl">Track</div><div class="row" id="tRow"></div><div class="lbl">Car</div><div class="row" id="mRow"></div><div class="stats" id="mStats"></div><p class="note" id="mDesc"></p>'+
+  '<div class="lbl">Difficulty</div><div class="row" id="fRow"></div><p class="note" id="fDesc"></p><div class="lbl">Walls</div><div class="row" id="wRow"></div><div class="lbl">Track</div><div class="row" id="tRow"></div><div class="lbl">Car</div><div class="row" id="mRow"></div><div class="stats" id="mStats"></div><p class="note" id="mDesc"></p>'+
   '<div class="lbl">Driver</div><div class="row" id="dRow"></div><p class="note" id="bestLine"></p><button class="go" id="start">Start race</button>'+
   '<p class="note">Handling is rebuilt from measurements of the 1988 original. Track shapes follow its 8 layouts.</p>';
   garage();$('start').onclick=start;panel.classList.remove('hide')}
@@ -338,18 +339,19 @@ function trackIcon(t){const c=document.createElement('canvas');c.width=84;c.heig
   for(let r=0;r<4;r++)for(let k=0;k<9;k++)if(gr[r][k]!==n){g.fillStyle=gr[r][k]===0?'#1c2340':'#ff3d7f';g.fillRect(6+k*8,2+r*9,7,8)}return c}
 function garage(){
   const fRow=$('fRow'),tRow=$('tRow'),mRow=$('mRow'),dRow=$('dRow');fRow.innerHTML='';tRow.innerHTML='';mRow.innerHTML='';dRow.innerHTML='';
+  const wRow=$('wRow');wRow.innerHTML='';[['On',true],['Off',false]].forEach(([n,v])=>opt(wRow,n,pick.walls===v,()=>{pick.walls=v;savePick();garage();prepTrack()}));
   Object.keys(DIFFS).forEach(k=>opt(fRow,DIFFS[k].name,k===pick.diff,()=>{pick.diff=k;DF=DIFFS[k];savePick();garage()}));$('fDesc').textContent=DIFFS[pick.diff].desc;
   TRACKN.forEach((n,i)=>opt(tRow,(i+1)+'. '+n,i===pick.t,()=>{pick.t=i;savePick();garage();prepTrack()},trackIcon(i)));
   MODELS.forEach((m,i)=>opt(mRow,m.name,i===pick.m,()=>{pick.m=i;savePick();garage()}));
   DRIVERS.forEach((d,i)=>{const dot=document.createElement('span');dot.className='dot';dot.style.background='#'+d.col.toString(16).padStart(6,'0');opt(dRow,d.name,i===pick.d,()=>{pick.d=i;savePick();garage()},dot)});
   const m=MODELS[pick.m],st=[['Top speed',(m.top+1)/5],['Pickup',(m.acc+1)/5],['Grip',(m.tires+1)/5],['Jump',(m.jump-5)/3]];
   $('mStats').innerHTML=st.map(([k,v])=>'<span>'+k+'</span><span class="bar"><i style="width:'+Math.round(Math.max(.12,Math.min(1,v))*100)+'%"></i></span>').join('');
-  $('mDesc').textContent=m.desc;const b=best()[pick.t+'-'+pick.diff];$('bestLine').textContent=b?'Best on this track ('+DIFFS[pick.diff].name+'): '+fmt(b.time)+' · '+b.coins+' coins':'';
+  $('mDesc').textContent=m.desc;const b=best()[pick.t+'-'+pick.diff+(pick.walls?'':'-nw')];$('bestLine').textContent=b?'Best on this track ('+DIFFS[pick.diff].name+'): '+fmt(b.time)+' · '+b.coins+' coins':'';
   [tRow.children[pick.t],mRow.children[pick.m],dRow.children[pick.d]].forEach(ch=>{if(ch)ch.parentNode.scrollLeft=Math.max(0,ch.offsetLeft-ch.parentNode.offsetLeft-30)});
 }
 function prepTrack(){buildTrack(pick.t);spawn();camLook.set(S10(player.x),0,S10(player.y))}
 function start(){initAudio();DF=DIFFS[pick.diff];panel.classList.add('hide');prepTrack();coinsGot=0;raceTime=0;finishOrder=[];state='count';count=3.6;lastCount=4}
-function endRace(){state='done';const place=finishOrder.indexOf(player)+1,all=best(),bk=pick.t+'-'+pick.diff,b=all[bk]||{},newT=!b.time||raceTime<b.time;
+function endRace(){state='done';const place=finishOrder.indexOf(player)+1,all=best(),bk=pick.t+'-'+pick.diff+(pick.walls?'':'-nw'),b=all[bk]||{},newT=!b.time||raceTime<b.time;
   all[bk]={time:newT?raceTime:b.time,coins:Math.max(b.coins||0,coinsGot)};try{localStorage.setItem('rc3dBest',JSON.stringify(all))}catch(_){}
   flash(place===1?'You win!':'Finish!',1.6);
   setTimeout(()=>{card.innerHTML='<h1 id="rT"></h1><p class="big" id="rP"></p><p id="rS"></p><p class="note" id="rB"></p><button class="go" id="again">Race again</button><button class="go alt" id="gar">Change track, car or driver</button>';
@@ -367,7 +369,7 @@ function frame(t){
 }
 prepTrack();menu();requestAnimationFrame(frame);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
-window.__rc={start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
+window.__rc={setWalls(v){pick.walls=v},start(){start()},step(n){for(let i=0;i<n&&(state==='race'||state==='done');i++){simStep();if(state==='race')raceTime+=1/60}},setDiff(k){pick.diff=k;DF=DIFFS[k]},pickTrack(t){pick.t=t},get finish(){return finishOrder.map(c=>c.me?'YOU':c.name)},get player(){return player},get state(){return state},get cars(){return cars},get N(){return N}};
 }
 </script>
 </body></html>
